@@ -140,7 +140,7 @@ const Loader = (() => {
 })();
 
 // ================= API =================
-const VERSI_APP = '1.2.0';   // samakan dengan APP_VERSION di Config.gs (backend) & VERSI di sw.js
+const VERSI_APP = '1.2.1';   // samakan dengan APP_VERSION di Config.gs (backend) & VERSI di sw.js
 /** Peringatan bila backend Apps Script belum di-deploy ulang dengan versi baru (penyebab umum "sudah diganti tapi belum berubah"). */
 const CekVersi = {
   sudah: false,

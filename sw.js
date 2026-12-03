@@ -3,7 +3,7 @@
    - Ikon & font/pustaka CDN: cache dulu (jarang berubah).
    - API Apps Script: tidak pernah di-cache.
    Naikkan VERSI setiap rilis agar cache lama dibersihkan. */
-const VERSI = 'kkd-v1.2.0';
+const VERSI = 'kkd-v1.2.1';
 const ASET = ['./', './index.html', './css/style.css', './js/config.js', './js/core.js', './js/pages-a.js', './js/pages-b.js', './js/export.js', './js/app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSI).then(c => c.addAll(ASET.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

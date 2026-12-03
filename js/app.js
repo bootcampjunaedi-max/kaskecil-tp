@@ -190,6 +190,7 @@ const App = {
     this.gambarSidebar(); this.gambarTopbar();
     const ct = $('#ct');
     ct.addEventListener('click', e => this.delegasi(e, 'act'));
+    ['#sb', '#tb'].forEach(w => { const r = $(w); if (r) r.addEventListener('click', e => this.delegasi(e, 'act')); });   // tombol data-act di sidebar (kartu "Buat Pengajuan") & topbar
     ct.addEventListener('change', e => this.delegasi(e, 'chg'));
     ct.addEventListener('input', e => this.delegasi(e, 'inp'));
     ct.addEventListener('submit', e => { const f = e.target.closest('form[data-submit]'); if (f) { e.preventDefault(); this.jalankan(f.dataset.submit, f, e); } });
@@ -198,7 +199,7 @@ const App = {
   },
   delegasi(e, tipe) {
     const el = e.target.closest('[data-' + tipe + ']');
-    if (!el || !$('#ct').contains(el)) return;
+    if (!el || !['#ct', '#sb', '#tb'].some(w => { const r = $(w); return r && r.contains(el); })) return;   // konten, sidebar & topbar (dialog punya pengendali sendiri)
     this.jalankan(el.dataset[tipe], el, e);
   },
   jalankan(nama, el, e) {
@@ -295,6 +296,7 @@ const App = {
 const Global = {
   lihatLamp(el) { lihatLampiran(el.dataset.id, el.dataset.nama); },
   go(el) { location.hash = el.dataset.href; },
+  async segarKas(el) { if (el) el.disabled = true; Store.stale('kasList', 'dash'); await App.muatBoot(); App.nav(); toast(App.kasList(true).length ? 'Data kas dimuat ulang.' : 'Kas sekolah belum tersedia.', App.kasList(true).length ? 'ok' : 'warn'); },
   profil() {
     const me = App.me;
     const m = Modal.open({ title: 'Profil saya', body: `<form id="fPr" class="stack"><div class="row">${ava(me.Nama, 'lg')}<div><b>${esc(me.Nama)}</b><div class="small muted">${esc(me.Email)} · ${esc(me.RoleLabel)}</div></div></div>

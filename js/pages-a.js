@@ -19,6 +19,18 @@ const AkunPilih = {
     const a = hint && hint.querySelector('a'); if (a && tutup) a.addEventListener('click', () => tutup());
   }
 };
+/* Halaman yang butuh kas: bila sekolah/akun belum punya kas aktif, tampilkan petunjuk yang jelas (bukan memuat tanpa henti) */
+const KasKosong = {
+  html(apa) {
+    const sek = App.sekolah() ? App.sekolahSaya() : '', yys = App.yayasan();
+    return `<div class="card kas-kosong"><div class="kk-ikon">${ic('wallet')}</div>
+      <h3>${sek ? 'Sekolah ' + esc(sek) + ' belum memiliki kas aktif' : 'Belum ada kas aktif'}</h3>
+      <p>${esc(apa)} membutuhkan kas tunai sekolah. ${yys ? 'Buat kas untuk setiap sekolah di <b>Manajemen Kas → Kas Baru</b>, pilih <b>Sekolah / unit pemilik kas</b> dan jenis <b>Kas Tunai</b>.'
+        : 'Kas dibuat oleh <b>Bendahara Yayasan</b> di menu <b>Manajemen Kas → Kas Baru</b> dengan memilih sekolah <b>' + esc(sek || 'Anda') + '</b> dan jenis <b>Kas Tunai</b>. Setelah dibuat, tekan <b>Muat ulang</b>.'}</p>
+      <div class="row" style="justify-content:center;gap:8px">${yys ? `<button class="btn primary" data-act="go" data-href="#/kas?baru=1">${ic('plus')} Buat Kas Baru</button>` : ''}
+        <button class="btn ghost" data-act="segarKas">${ic('refresh')} Muat ulang</button></div></div>`;
+  }
+};
 const labelRantai = r => (r || []).map(x => (ROLE_RANTAI[x] || [x])[0]).join(' → ');
 const rantaiSet = k => { try { const a = JSON.parse(App.set(k)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 function rantaiUntuk(n) {
@@ -47,6 +59,8 @@ Pages.dashboard = {
     P.saldoMin.forEach(s => { if (!this.tutup['m' + s.KasID]) al.push(`<div class="banner warn">${ic('alert')}<span>Saldo ${esc(s.Nama)} mendekati batas minimum (<b>${rp(s.Saldo)}</b> · min ${rp(s.Min)})</span>${App.keuangan() ? `<button class="act" data-act="go" data-href="#/pengisian">Isi Dana ${ic('aRight', 'sm')}</button>` : ''}<button class="x" data-act="tutup" data-k="m${esc(s.KasID)}" aria-label="Tutup">${ic('x', 'sm')}</button></div>`); });
     if (P.melebihiLimit.length && !this.tutup.lim) al.push(`<div class="banner err">${ic('alertC')}<span>Ada <b>${P.melebihiLimit.length}</b> transaksi melebihi limit persetujuan bulan ini</span><button class="act" data-act="go" data-href="#/laporan?jenis=pengeluaran">Tinjau ${ic('aRight', 'sm')}</button><button class="x" data-act="tutup" data-k="lim">${ic('x', 'sm')}</button></div>`);
     if (P.tanpaBukti && !this.tutup.tb) al.push(`<div class="banner info">${ic('fileX')}<span><b>${P.tanpaBukti}</b> transaksi pengeluaran belum memiliki bukti</span><button class="act" data-act="go" data-href="#/bukti?tab=tanpa">Lengkapi ${ic('aRight', 'sm')}</button><button class="x" data-act="tutup" data-k="tb">${ic('x', 'sm')}</button></div>`);
+    if (App.sekolah() && !App.kasList(true).length) al.unshift(`<div class="banner warn">${ic('wallet')}<span><b>Sekolah ${esc(App.sekolahSaya())} belum memiliki kas.</b> Pengisian dana, transaksi & rekonsiliasi baru bisa dipakai setelah Bendahara Yayasan membuat kas di <b>Manajemen Kas → Kas Baru</b> (pilih sekolah ${esc(App.sekolahSaya())}).</span><button class="act" data-act="segarKas">Muat ulang</button></div>`);
+    if (App.yayasan()) { const yt = App.kasList(true).filter(k => !k.UnitID); if (yt.length) al.unshift(`<div class="banner warn">${ic('alert')}<span><b>${yt.length} kas belum dipilih sekolahnya</b> sehingga tidak terlihat oleh sekolah.</span><button class="act" data-act="go" data-href="#/kas">Perbaiki ${ic('aRight', 'sm')}</button></div>`); }
     $('#dsAlert').innerHTML = al.join('');
     const K = d.kpi, kasObj = App.kasById(k), kasNm = k === 'ALL' ? App.kasList(true).length + ' kas & rekening' : (kasObj || {}).Kode + ' • ' + (kasObj || {}).Nama;
     const kat = d.perKategori, totKat = kat.reduce((s, x) => s + x.nilai, 0);
@@ -148,7 +162,8 @@ Pages.dashboard = {
 // =====================================================================
 Pages.kas = {
   f: { q: '', unit: '', status: '' }, sel: null,
-  view(el) {
+  view(el, q) {
+    if (q && q.baru && App.yayasan()) setTimeout(() => { if (App.route === 'kas' && !$('.ovl')) this.form(); }, 150);
     el.innerHTML = `<div class="ph"><div><div class="ey">01 / Manajemen Akun Kas Kecil</div><h1>Daftar & Kontrol Akun Kas</h1></div><div class="card tight row" style="padding:12px 18px;border-radius:12px"><span class="dot g"></span> Total Likuiditas: <b class="rp" id="ksTot" style="font-size:18px">—</b></div></div>
       <div class="card tight"><div class="row"><div class="srch">${ic('search')}<input class="inp" placeholder="Cari kode kas, nama kas, atau pemegang…" data-inp="filter" data-f="q" value="${esc(this.f.q)}"></div>
         <select class="sel" style="width:auto" data-chg="filter" data-f="unit">${optUnit(this.f.unit, 'Semua Unit')}</select>
@@ -165,10 +180,11 @@ Pages.kas = {
     const rows = list.filter(k => (!q || (k.Kode + ' ' + k.Nama + ' ' + k.PemegangNama).toLowerCase().includes(q)) && (!f.unit || k.UnitID === f.unit) && (!f.status || k.Status === f.status));
     if (!this.sel || !list.some(k => k.KasID === this.sel)) this.sel = (App.params.id && list.some(k => k.KasID === App.params.id)) ? App.params.id : (App.kas !== 'ALL' ? App.kas : (list[0] || {}).KasID);
     const kes = k => k.Saldo < k.BatasMin ? 'r' : k.Saldo < k.BatasMin * 1.3 ? 'a' : 'g';
-    $('#ksTbl').innerHTML = `<div class="tbl-wrap"><table class="tbl sticky1"><thead><tr><th>Kode</th><th>Nama Kas</th><th>Pemegang</th><th>Sekolah</th><th>Metode</th><th class="r">Saldo Awal</th><th class="r">Saldo Saat Ini</th><th>Batas Min / Max</th><th class="c">Status Aktif</th>${App.keuangan() ? '<th></th>' : ''}</tr></thead><tbody>
+    const yatim = list.filter(k => !k.UnitID && k.Status === 'Aktif');
+    $('#ksTbl').innerHTML = (yatim.length && App.yayasan() ? `<div class="banner warn" style="margin:0 0 14px">${ic('alert')}<span><b>${yatim.length} kas belum dipilih sekolahnya</b> (${yatim.map(k => esc(k.Kode)).join(', ')}). Kas ini tidak terlihat oleh Bendahara & Kepala Sekolah. Klik kas → <b>Edit</b> → pilih <b>Sekolah / unit pemilik kas</b>.</span></div>` : '') + `<div class="tbl-wrap"><table class="tbl sticky1"><thead><tr><th>Kode</th><th>Nama Kas</th><th>Pemegang</th><th>Sekolah</th><th>Metode</th><th class="r">Saldo Awal</th><th class="r">Saldo Saat Ini</th><th>Batas Min / Max</th><th class="c">Status Aktif</th>${App.keuangan() ? '<th></th>' : ''}</tr></thead><tbody>
       ${rows.length ? rows.map(k => { const pct = k.BatasMax ? Math.min(100, Math.round(k.Saldo / k.BatasMax * 100)) : 0, w = kes(k);
         return `<tr class="clk ${k.KasID === this.sel ? 'sel' : ''}" data-act="pilih" data-id="${esc(k.KasID)}"><td style="white-space:nowrap"><a class="b" href="#/kas?id=${esc(k.KasID)}">${esc(k.Kode)}</a></td>
-        <td><span class="row nowrap" style="gap:8px"><span class="dot ${w === 'g' ? 'b' : w}"></span><b>${esc(k.Nama)}</b></span></td><td>${esc(k.PemegangNama || '-')}</td><td>${esc(k.UnitNama || '-')}</td>
+        <td><span class="row nowrap" style="gap:8px"><span class="dot ${w === 'g' ? 'b' : w}"></span><b>${esc(k.Nama)}</b></span></td><td>${esc(k.PemegangNama || '-')}</td><td>${k.UnitNama ? esc(k.UnitNama) : `<span class="badge st-rejected" title="Kas tanpa sekolah tidak terlihat oleh Bendahara & Kepala Sekolah">${ic('alert', 'sm')} Belum dipilih</span>`}</td>
         <td><span class="badge ${k.Metode === 'Bank' ? 'st-paid' : 'st-approved'}">${ic(k.Metode === 'Bank' ? 'bank' : 'cash', 'sm')} ${esc(k.Metode)}</span></td>
         <td class="rp">${rp(k.SaldoAwal)}</td><td class="rp b ${w === 'r' ? 'red' : ''}">${rp(k.Saldo)}</td>
         <td style="min-width:190px"><div class="row between small ${w === 'r' ? 'red' : 'muted'}" style="flex-wrap:nowrap"><span>Min<br>${rp(k.BatasMin)}</span><span>Max<br>${rp(k.BatasMax)}</span></div><div class="bar" style="margin-top:6px"><i class="${w === 'r' ? 'r' : w === 'a' ? 'a' : ''}" style="width:${pct}%"></i></div></td>
@@ -220,7 +236,7 @@ Pages.kas = {
       <div class="fld"><label>Kode kas</label><input class="inp" name="Kode" value="${esc(k.Kode || 'KAS-' + String(App.kasList().length + 1).padStart(3, '0'))}" required></div>
       <div class="fld"><label>Nama kas</label><input class="inp" name="Nama" value="${esc(k.Nama || '')}" placeholder="Kas Operasional" required></div>
       <div class="fld"><label>Pemegang kas</label><select class="sel" name="PemegangUserID">${optUser(k.PemegangUserID)}</select></div>
-      <div class="fld"><label>Sekolah / unit pemilik kas</label><select class="sel" name="UnitID">${optUnit(k.UnitID, '— Pilih sekolah —')}</select></div>
+      <div class="fld"><label>Sekolah / unit pemilik kas <span class="red">*</span></label><select class="sel" name="UnitID" required>${optUnit(k.UnitID, '— Pilih sekolah —')}</select><span class="hint">Wajib — menentukan sekolah yang bisa memakai kas ini.</span></div>
       <div class="fld"><label>Jenis <small>(Tunai → Buku Kas · Bank → Buku Bank)</small></label><div class="seg" id="segM"><button type="button" class="${k.Metode !== 'Bank' ? 'on' : ''}" data-v="Tunai">Kas Tunai</button><button type="button" class="${k.Metode === 'Bank' ? 'on' : ''}" data-v="Bank">Rekening Bank</button></div><input type="hidden" name="Metode" value="${esc(k.Metode)}"></div>
       ${baru ? `<div class="fld"><label>Saldo awal <small>(dicatat sebagai transaksi pembukaan)</small></label><div class="rp-inp"><span>Rp</span><input class="inp" name="SaldoAwal" data-rp inputmode="numeric"></div></div>` : `<div class="fld"><label>Saldo awal</label><input class="inp" readonly value="${rp(k.SaldoAwal)}"></div>`}
       <div class="fld"><label>Batas minimum</label><div class="rp-inp"><span>Rp</span><input class="inp" name="BatasMin" data-rp inputmode="numeric" value="${k.BatasMin ? angka(k.BatasMin) : ''}"></div></div>
@@ -229,7 +245,7 @@ Pages.kas = {
       foot: `<button class="btn ghost" data-tutup>Batal</button><button class="btn primary" id="kasOk">${ic('save')} Simpan</button>` });
     m.$('[data-tutup]').onclick = m.close;
     m.$('#segM').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#segM button', m.el).forEach(x => x.classList.toggle('on', x === b)); m.$('[name=Metode]').value = b.dataset.v; };
-    m.$('#kasOk').onclick = async () => { const d = formData(m.$('#fKas')); if (!baru) d.KasID = k.KasID; const r = await aksi(m.$('#kasOk'), 'kas.save', d); if (r) { m.close(); this.sel = r.KasID; App.segarkan('kasList', 'mut:'); } };
+    m.$('#kasOk').onclick = async () => { const d = formData(m.$('#fKas')); if (!d.UnitID) { toast('Pilih sekolah / unit pemilik kas.', 'warn'); m.$('[name=UnitID]').focus(); return; } if (!baru) d.KasID = k.KasID; const r = await aksi(m.$('#kasOk'), 'kas.save', d); if (r) { m.close(); this.sel = r.KasID; App.segarkan('kasList', 'mut:'); } };
   }
 };
 
@@ -511,6 +527,7 @@ Pages.pengisian = {
   sel: null, kasLalu: null, filt: '', up: null,
   view(el) {
     const kas = App.kasPilih(), k = App.kasById(kas);
+    if (!kas) { el.innerHTML = `<div class="ph"><div><div class="ey">Sistem Dana Tetap (Imprest)</div><h1>Pengisian Dana Kas Kecil</h1></div></div>` + KasKosong.html('Pengisian dana dari yayasan'); return; }
     if (this.kasLalu !== kas) { this.sel = null; this.kasLalu = kas; }
     el.innerHTML = `<div class="ph"><div><div class="ey">Sistem Dana Tetap (Imprest) <span>• ${k ? esc(k.Kode + ': ' + k.Nama) : '-'}</span></div><h1>Pengisian Dana Kas Kecil</h1></div>
       <select class="sel" style="width:auto" data-chg="kas" aria-label="Kas">${optKas(kas)}</select></div>
@@ -523,7 +540,7 @@ Pages.pengisian = {
       { k: 'x', l: 'Aksi', r: true, f: r => r.Lampiran ? `<button class="link small" data-act="buktiPsn" data-id="${esc(r.PengisianID)}">Lihat Bukti</button>` : `<span class="small muted">${esc(r.DiajukanNama)}</span>` }], empty: 'Belum ada riwayat pengisian.' });
   },
   paint() {
-    const kas = App.kasPilih(); if (!kas) { $('#psAtas').innerHTML = `<div class="empty">${ic('wallet')}Belum ada kas aktif.</div>`; return; }
+    const kas = App.kasPilih(); if (!kas || !$('#psAtas')) return;
     const b = Store.get('basis:' + kas, 'pengisian.basis', { KasID: kas }, 15000), h = Store.get('psn:' + kas, 'pengisian.list', { KasID: kas }, 15000);
     if (h) { const f = this.filt; $('#psChips').innerHTML = [['', 'Semua'], ['Diajukan', 'Diajukan'], ['Dana Diterima', 'Dana Diterima']].map(x => `<button class="pill ${f === x[0] ? 'on' : ''}" data-act="chip" data-v="${x[0]}">${x[1]}</button>`).join(''); this.tv.set(h.filter(r => !f || r.Status === f)).paint(); }
     if (!b) { $('#psAtas').innerHTML = errBox('basis:' + kas) || skel(6, 24); return; }
@@ -663,6 +680,7 @@ Pages.approval = {
     if (f && el && el.dataset.id === l.LampiranID) { el.style.backgroundImage = `url("${f.url}")`; const s = $('svg', el); if (s && s.parentNode === el) s.remove(); }
   },
   acts: {
+    cari(el) { this.q = el.value; clearTimeout(this._tq); this._tq = setTimeout(() => this.paint(), 150); },
     cari: debounce(function (el) { Pages.approval.q = el.value; Pages.approval.paint(); }, 200),
     chip(el) { this.chip = el.dataset.v; this.paint(); },
     pilih(el) { this.sel = el.dataset.id; this.paint(); if (window.innerWidth < 1100) $('#apDetail').scrollIntoView({ behavior: 'smooth' }); },

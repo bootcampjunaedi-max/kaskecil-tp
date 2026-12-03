@@ -13,6 +13,7 @@ Pages.rekonsiliasi = {
     this.idem = uid();
     const pc = App.boot.pecahan || [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100];
     const kas = App.kasPilih();
+    if (!kas) { el.innerHTML = `<div class="ph"><div><div class="ey"><span class="badge st-info">OPNAME HARIAN</span></div><h1>Rekonsiliasi & Opname Kas</h1></div></div>` + KasKosong.html('Rekonsiliasi & opname'); return; }
     el.innerHTML = `<div class="ph"><div><div class="ey"><span class="badge st-info">OPNAME HARIAN</span><span>Periode Berjalan • ${bulanNama(hariIni().slice(0, 7))}</span></div><h1>Rekonsiliasi & Opname Kas Kecil</h1></div>
       <div class="row"><button class="btn outline" data-act="reset">${ic('refresh')} Reset Hitungan</button><button class="btn dark" data-act="cetak">${ic('print')} Cetak Berita Acara</button></div></div>
       <div class="grid g-37" style="align-items:start">
@@ -37,7 +38,7 @@ Pages.rekonsiliasi = {
   },
   saldo() { const kas = App.kasPilih(); return kas ? Store.get('rsaldo:' + kas + ':' + this.tgl, 'rekon.saldo', { KasID: kas, Tanggal: this.tgl }, 15000) : null; },
   paint() {
-    const kas = App.kasPilih(); if (!kas) { $('#rkSis').innerHTML = '<div class="empty">Belum ada kas.</div>'; return; }
+    const kas = App.kasPilih(); if (!kas || !$('#rkSis')) return;
     const s = this.saldo(), h = Store.get('rekon:' + kas, 'rekon.list', { KasID: kas }, 15000);
     if (h) this.tv.set(h).paint();
     if (!s) { $('#rkSis').innerHTML = errBox('rsaldo:' + kas + ':' + this.tgl) || skel(5, 22); return; }
