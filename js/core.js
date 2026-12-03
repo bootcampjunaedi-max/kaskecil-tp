@@ -140,6 +140,19 @@ const Loader = (() => {
 })();
 
 // ================= API =================
+const VERSI_APP = '1.2.0';   // samakan dengan APP_VERSION di Config.gs (backend) & VERSI di sw.js
+/** Peringatan bila backend Apps Script belum di-deploy ulang dengan versi baru (penyebab umum "sudah diganti tapi belum berubah"). */
+const CekVersi = {
+  sudah: false,
+  periksa(v) {
+    if (!v || this.sudah || v === VERSI_APP) return;
+    this.sudah = true;
+    const el = document.createElement('div'); el.id = 'verBar';
+    el.innerHTML = `<b>Backend masih versi ${esc(v)}</b>, aplikasi versi ${VERSI_APP}. Di Apps Script: <b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b>. <button type="button" aria-label="Tutup">×</button>`;
+    el.querySelector('button').onclick = () => el.remove();
+    document.body.appendChild(el);
+  }
+};
 const API = (() => {
   const URL_ = () => (window.APP_CONFIG && window.APP_CONFIG.GAS_URL) || '';
   const READ = /^(boot|search|dashboard\.get|laporan\.get|setting\.get|periode\.list|approval\.inbox|wa\.(status|queue)|crm\.list|blast\.list|[a-z]+\.(list|get|mutasi|basis|saldo))$/;
@@ -155,7 +168,7 @@ const API = (() => {
       const r = await fetch(URL_(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ctl.signal });
       clearTimeout(to);
       const txt = await r.text();
-      try { return JSON.parse(txt); } catch (e) { return { success: false, message: 'Server membalas tidak valid. Pastikan URL /exec benar dan akses Web App "Siapa saja".' }; }
+      try { const j = JSON.parse(txt); if (j && j.v) CekVersi.periksa(j.v); return j; } catch (e) { return { success: false, message: 'Server membalas tidak valid. Pastikan URL /exec benar dan akses Web App "Siapa saja".' }; }
     } catch (e) {
       return { success: false, message: navigator.onLine ? 'Tidak dapat terhubung ke server. Periksa URL backend / koneksi.' : 'Anda sedang offline. Periksa koneksi internet.', net: true };
     } finally { Loader.off(); }

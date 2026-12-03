@@ -56,7 +56,13 @@ const App = {
       try { const b = JSON.parse(LS.getItem('kkd_boot') || 'null'); if (b && b.me) { this.terapkanBoot(b); this.shell(); this.nav(); } } catch (e) { }
       this.muatBoot(true);
     } else this.layarLogin();
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { }));
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+      // Periksa pembaruan setiap kali dibuka; bila versi baru aktif, muat ulang sekali agar berkas terbaru langsung dipakai
+      const lama = !!navigator.serviceWorker.controller;
+      let sudah = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (lama && !sudah) { sudah = true; location.reload(); } });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
+    });
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.installEv = e; });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.me) { this.muatBoot(); Store.stale('dash', 'inbox', 'notif'); } });
     setInterval(() => { if (document.visibilityState === 'visible' && this.me && Date.now() - (this._aktif || 0) < 300000) this.muatBoot(); }, 60000);
@@ -112,7 +118,7 @@ const App = {
         <div class="brand"><span class="logo-box">${ic('wallet')}</span><div><b>Kas Kecil Digital</b><span>Sistem Pengelolaan Petty Cash</span></div></div>
         <div class="pitch"><h1>Kelola kas kecil lebih transparan</h1>
           <p>Pantau saldo real-time, percepat persetujuan reimbursement, dan audit setiap transaksi operasional dalam satu dasbor terpadu.</p></div>
-        <div class="foot"><span class="hak-cipta">©2026 | Created by Junaedi, S.Kom</span><span>v1.1.0</span></div>
+        <div class="foot"><span class="hak-cipta">©2026 | Created by Junaedi, S.Kom</span><span>v${VERSI_APP}</span></div>
       </section>
       <section class="login-form">
         <h2>Masuk ke Akun Anda</h2>

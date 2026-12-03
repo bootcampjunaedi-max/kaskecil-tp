@@ -541,3 +541,7 @@ select.chip-sel { cursor: pointer; appearance: auto; height: 32px; max-width: 16
 .trx-mini .ket span.t { max-width: clamp(120px, 14vw, 240px); }
 @media (max-width: 1680px) { .dash .sek-kep { display: none; } }
 @media (max-width: 767px) { .dash .sek-kep { display: none; } }
+
+/* Peringatan versi backend */
+#verBar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; max-width: min(760px, calc(100vw - 24px)); background: #FFF7E6; color: #6B4500; border: 1px solid #F3D28A; border-radius: 14px; padding: 12px 44px 12px 16px; font-size: 13.5px; line-height: 20px; box-shadow: var(--sh-lg); }
+#verBar button { position: absolute; right: 10px; top: 8px; border: 0; background: none; font-size: 20px; cursor: pointer; color: inherit; }
