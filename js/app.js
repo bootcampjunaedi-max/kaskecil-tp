@@ -10,6 +10,8 @@ const MENU = [
   { r: 'approval', l: 'Approval', i: 'checkC', roles: ['superadmin', 'bendahara_yayasan', 'kepala_sekolah'], cnt: true },
   { r: 'bukti', l: 'Bukti Transaksi', i: 'clip' },
   { r: 'rekonsiliasi', l: 'Rekonsiliasi Kas', i: 'clipCheck' },
+  { r: 'buku', l: 'Buku Keuangan', i: 'book' },
+  { r: 'akun', l: () => 'Daftar Akun Unit' + (App.sekolah() ? ' ' + App.sekolahSaya() : ''), i: 'list' },
   { r: 'laporan', l: 'Laporan', i: 'chart' },
   { sec: 'MASTER & SISTEM', roles: ['superadmin', 'bendahara_yayasan'] },
   { r: 'kategori', l: 'Kategori Pengeluaran', i: 'shapes', roles: ['superadmin', 'bendahara_yayasan'] },
@@ -33,7 +35,14 @@ const App = {
   kasList(aktif) { return (this.boot ? this.boot.kas : []).filter(k => !aktif || k.Status === 'Aktif'); },
   kasById(id) { return this.kasList().find(k => k.KasID === id); },
   kasPilih() { if (this.kas !== 'ALL' && this.kasById(this.kas)) return this.kas; const a = this.kasList(true)[0]; return a ? a.KasID : ''; },
-  kasEfektif() { return this.kas === 'ALL' && this.sekolah() && this.kasList().length === 1 ? this.kasList()[0].KasID : this.kas; },
+  promoSidebar() {
+    const p = this.is('bendahara_sekolah') ? ['Langkah kecil,<br>kas tertib', 'Catat. Ajukan. Pertanggungjawabkan.', 'Buat Pengajuan', '#/pengajuan?baru=1']
+      : this.is('kepala_sekolah') ? ['Setujui cepat,<br>sekolah lancar', 'Periksa antrean persetujuan Anda.', 'Buka Approval', '#/approval']
+      : ['Pantau semua<br>sekolah', 'Kas, bank & rekap dalam satu tempat.', 'Buku Keuangan', '#/buku?tab=rekap'];
+    return `<div class="sb-promo">${ILUS.tunas()}<b>${p[0]}</b><small>${p[1]}</small><button class="btn" data-act="go" data-href="${p[3]}">${p[2]} ${ic('aRight', 'sm')}</button></div>`;
+  },
+  label(m) { return !m ? '' : typeof m.l === 'function' ? m.l() : m.l; },
+  kasEfektif() { if (this.kas !== 'ALL' || !this.sekolah()) return this.kas; const l = this.kasList(), t = l.filter(k => k.Metode !== 'Bank'); return l.length === 1 ? l[0].KasID : t.length === 1 ? t[0].KasID : this.kas; },
   unitNama(id) { const u = (this.boot ? this.boot.units : []).find(x => x.UnitID === id); return u ? u.Nama : ''; },
   userNama(id) { const u = (this.boot ? this.boot.users : []).find(x => x.UserID === id); return u ? u.Nama : ''; },
   katNama(id) { const k = (this.boot ? this.boot.kategori : []).find(x => x.KategoriID === id); return k ? k.Nama : ''; },
@@ -63,7 +72,9 @@ const App = {
     this.boot = b; this.me = b.me;
     Store.init(b.me.UserID);
     if (this.kas !== 'ALL' && !b.kas.some(k => k.KasID === this.kas)) this.kas = 'ALL';
-    if (this.kas === 'ALL' && !['superadmin', 'bendahara_yayasan'].includes(b.me.Role) && b.kas.length === 1) this.kas = b.kas[0].KasID;
+    if (this.kas === 'ALL' && !['superadmin', 'bendahara_yayasan'].includes(b.me.Role)) {   // sekolah: pilih kas tunai sekolahnya otomatis
+      const tunai = b.kas.filter(k => k.Metode !== 'Bank'); if (b.kas.length === 1) this.kas = b.kas[0].KasID; else if (tunai.length === 1) this.kas = tunai[0].KasID;
+    }
   },
   async muatBoot(awal) {
     const r = await API.call('boot');
@@ -97,11 +108,11 @@ const App = {
     const ingat = LS.getItem('kkd_ingat') || '';
     $('#root').innerHTML = `<div class="login-wrap"><div class="login-card">
       <section class="login-hero" aria-hidden="false">
-        <span class="deco d2"></span><span class="deco d1"></span><span class="deco d5">Rp</span><span class="deco doc"></span><span class="deco d3"></span><span class="deco d4"></span>
+        <span class="deco d2"></span><span class="deco d1"></span><span class="deco d5">Rp</span><span class="login-ilus">${ILUS.dompet()}</span><span class="deco d3"></span><span class="deco d4"></span>
         <div class="brand"><span class="logo-box">${ic('wallet')}</span><div><b>Kas Kecil Digital</b><span>Sistem Pengelolaan Petty Cash</span></div></div>
-        <div class="pitch"><div class="eyebrow">Fintech • Akuntabel</div><h1>Kelola kas kecil lebih transparan</h1>
+        <div class="pitch"><h1>Kelola kas kecil lebih transparan</h1>
           <p>Pantau saldo real-time, percepat persetujuan reimbursement, dan audit setiap transaksi operasional dalam satu dasbor terpadu.</p></div>
-        <div class="foot"><span>${ic('shieldC', 'sm')} Enkripsi Standar Perbankan</span><span>v1.1.0</span></div>
+        <div class="foot"><span class="hak-cipta">©2026 | Created by Junaedi, S.Kom</span><span>v1.1.0</span></div>
       </section>
       <section class="login-form">
         <h2>Masuk ke Akun Anda</h2>
@@ -160,7 +171,7 @@ const App = {
   },
   async keluar(diam) {
     if (!diam) API.call('auth.logout');
-    API.setToken(''); Store.clear(); LS.removeItem('kkd_boot'); $('#toasts').innerHTML = ''; history.replaceState(null, '', location.pathname + '#/dashboard'); this.route = '';
+    API.setToken(''); Store.clear(); LS.removeItem('kkd_boot'); LS.removeItem('kkd_kas'); this.kas = 'ALL'; $('#toasts').innerHTML = ''; history.replaceState(null, '', location.pathname + '#/dashboard'); this.route = '';
     this.me = null; this.boot = null; this.page = null;
     this.layarLogin();
   },
@@ -192,14 +203,15 @@ const App = {
     const sb = $('#sb'); if (!sb) return;
     const n = this.boot ? this.boot.approvalMenunggu : 0;
     const items = MENU.filter(m => !m.roles || this.is(...m.roles));
-    sb.innerHTML = `<div class="sb-brand"><span class="logo-box">${ic('wallet')}</span>Kas Kecil Digital</div><nav class="sb-nav">${items.map(m => m.sec ? `<div class="sb-sec">${m.sec}</div>` :
-      `<a class="sb-link ${this.route === m.r ? 'on' : ''}" href="#/${m.r}" data-go="${m.r}">${ic(m.i)}<span>${m.l}</span>${m.cnt && n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav>
+    sb.innerHTML = `<div class="sb-brand"><span class="logo-box">${ic('wallet')}</span><span class="bn">Kas Kecil Digital<small>Tertib. Transparan. Akuntabel.</small></span></div><nav class="sb-nav">${items.map(m => m.sec ? `<div class="sb-sec">${m.sec}</div>` :
+      `<a class="sb-link ${this.route === m.r ? 'on' : ''}" href="#/${m.r}" data-go="${m.r}">${ic(m.i)}<span>${esc(this.label(m))}</span>${m.cnt && n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav>
+      ${this.promoSidebar()}
       <div class="sb-foot"><a class="sb-link" id="sbOut" role="button" tabindex="0">${ic('logout')}<span>Keluar</span></a></div>`;
   },
   gambarTopbar() {
     const tb = $('#tb'); if (!tb || !this.me) return;
     const kas = this.kasList();
-    const judul = (MENU.find(m => m.r === this.route) || {}).l || 'Workspace';
+    const judul = this.label(MENU.find(m => m.r === this.route)) || 'Workspace';
     tb.innerHTML = `<button class="icon-btn menu-btn" id="mnBtn" aria-label="Buka menu">${ic('menu')}</button>
       <div class="crumb">Kas Kecil Digital ${ic('right', 'sm')} <b>${esc(judul)}</b></div>
       <div class="tb-search">${ic('search')}<input id="cari" placeholder="Cari transaksi, pengajuan…" autocomplete="off" aria-label="Cari"><div class="search-pop hide" id="cariPop"></div></div>
@@ -257,9 +269,9 @@ const App = {
     this.params = Object.fromEntries(new URLSearchParams(qs || ''));
     const ganti = this.route !== route;
     this.route = route; this.page = Pages[route];
-    document.title = m.l + ' — Kas Kecil Digital';
+    document.title = this.label(m) + ' — Kas Kecil Digital';
     $$('.sb-link').forEach(a => a.classList.toggle('on', a.dataset.go === route));
-    const cr = $('.crumb b'); if (cr) cr.textContent = m.l;
+    const cr = $('.crumb b'); if (cr) cr.textContent = this.label(m);
     const ct = $('#ct');
     this.page.view(ct, this.params, ganti);
     this.page.paint && this.page.paint();

@@ -36,7 +36,7 @@ const relatif = s => { if (!s) return '';
   if (!isFinite(d)) return ''; if (d < 60) return 'baru saja'; if (d < 3600) return Math.floor(d / 60) + ' mnt lalu'; if (d < 86400) return Math.floor(d / 3600) + ' jam lalu';
   if (d < 172800) return 'Kemarin'; if (d < 604800) return Math.floor(d / 86400) + ' hari lalu'; return tgl(String(s).slice(0, 10)); };
 const inisial = n => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-const WARNA_AVA = [['#e0e7ff', '#3730a3'], ['#dcfce7', '#166534'], ['#fef3c7', '#92400e'], ['#fee2e2', '#991b1b'], ['#e0f2fe', '#075985'], ['#f3e8ff', '#6b21a8'], ['#0F2A4A', '#fff']];
+const WARNA_AVA = [['#DDEFE3', '#3730a3'], ['#dcfce7', '#166534'], ['#fef3c7', '#92400e'], ['#fee2e2', '#991b1b'], ['#e0f2fe', '#075985'], ['#f3e8ff', '#6b21a8'], ['#0F2A4A', '#fff']];
 const ava = (n, cls) => { let h = 0; String(n).split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); const w = WARNA_AVA[h % WARNA_AVA.length];
   return `<span class="ava ${cls || ''}" style="background:${w[0]};color:${w[1]}">${esc(inisial(n))}</span>`; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -111,6 +111,8 @@ const ICON = {
   phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   revisi: '<path d="M13 21h8M3 7h10M3 12h6M3 17h4"/><path d="M17.5 7.5 20 10l-6 6h-2.5v-2.5z"/>',
+  book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',
   layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>'
 };
 const ic = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
@@ -300,7 +302,7 @@ class TView {
   rows() {
     let r = this.data;
     if (this.q && this.o.text) { const q = this.q.toLowerCase(); r = r.filter(x => this.o.text(x).toLowerCase().indexOf(q) > -1); }
-    if (this.sk) { const k = this.sk, d = this.sd; r = r.slice().sort((a, b) => { const x = a[k], y = b[k]; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x || '').localeCompare(String(y || ''), 'id')) * d; }); }
+    if (this.sk) { const k = this.sk, d = this.sd; r = r.slice().sort((a, b) => { const x = a[k], y = b[k]; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x || '').localeCompare(String(y || ''), 'id', { numeric: true, sensitivity: 'base' })) * d; }); }
     return r;
   }
   html() {
@@ -329,16 +331,18 @@ document.addEventListener('input', e => { const s = e.target.closest('[data-tv-q
 // ================= Grafik SVG =================
 const Chart = {
   bars(vals, labels, o) {
-    o = o || {}; const W = o.w || 520, H = o.h || 200, pl = 62, pb = 26, pt = 10, n = vals.length, max = Math.max(1, ...vals) * 1.1;
+    o = o || {}; const W = o.w || 520, H = o.h || 200, pl = 62, pb = 26, pt = 10, n = vals.length, max = Math.max(100000, ...vals) * 1.1;
     const step = niceStep(max / 4), top = Math.ceil(max / step) * step, bw = (W - pl - 10) / n;
     let g = '';
-    for (let v = 0; v <= top; v += step) { const y = pt + (H - pt - pb) * (1 - v / top); g += `<line x1="${pl}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="#eef2f7"/><text x="${pl - 6}" y="${y + 4}" text-anchor="end">${rpS(v).replace('Rp0', 'Rp0')}</text>`; }
+    for (let v = 0; v <= top; v += step) { const y = pt + (H - pt - pb) * (1 - v / top); g += `<line x1="${pl}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="#e6efe9" stroke-dasharray="3 4"/><text x="${pl - 6}" y="${y + 4}" text-anchor="end">${rpS(v).replace('Rp0', 'Rp0')}</text>`; }
     vals.forEach((v, i) => {
-      const h = (H - pt - pb) * (v / top), x = pl + i * bw + bw * .22, w = bw * .56, y = H - pb - h;
-      const warna = o.hi !== undefined ? (i === o.hi ? '#1d4ed8' : i < o.hi ? '#3b6fe0' : '#93b4f0') : '#3b6fe0';
-      g += `<rect class="bar-r" x="${x}" y="${y}" width="${w}" height="${Math.max(h, v ? 2 : 0)}" rx="3" fill="${warna}"><title>${labels[i]}: ${rp(v)}</title></rect><text x="${x + w / 2}" y="${H - 8}" text-anchor="middle">${labels[i]}</text>`;
+      const h = (H - pt - pb) * (v / top), x = pl + i * bw + bw * .2, w = bw * .6, y = H - pb - h, hi = o.hi === i;
+      const warna = o.hi !== undefined ? (hi ? '#0E5A37' : 'url(#gBar)') : 'url(#gBar)';
+      g += `<rect class="bar-r" x="${x}" y="${y}" width="${w}" height="${Math.max(h, v ? 3 : 0)}" rx="${Math.min(6, w / 2)}" fill="${warna}"><title>${labels[i]}: ${rp(v)}</title></rect>`;
+      g += hi ? `<rect x="${x + w / 2 - 15}" y="${H - pb + 5}" width="30" height="17" rx="8.5" fill="#0E5A37"/><text x="${x + w / 2}" y="${H - 9}" text-anchor="middle" style="fill:#fff;font-weight:700">${labels[i]}</text>` : `<text x="${x + w / 2}" y="${H - 9}" text-anchor="middle">${labels[i]}</text>`;
+      if (hi && v) { const tx = Math.min(Math.max(x + w / 2, pl + 48), W - 50), ty = Math.max(y - 40, 2); g += `<g class="bar-tip"><rect x="${tx - 48}" y="${ty}" width="96" height="32" rx="8" fill="#E3F3E8"/><text x="${tx}" y="${ty + 13}" text-anchor="middle" style="font-size:9.5px">${labels[i]}</text><text x="${tx}" y="${ty + 26}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#0E3B27">${rpS(v)}</text></g>`; }
     });
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || 'Grafik')}">${g}</svg>`;
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || 'Grafik')}"><defs><linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FB57F"/><stop offset="1" stop-color="#A9DDBE"/></linearGradient></defs>${g}</svg>`;
   },
   groups(rows, o) {
     o = o || {}; const W = o.w || 520, H = o.h || 220, pl = 8, pb = 26, pt = 10, n = Math.max(rows.length, 1);
@@ -346,18 +350,18 @@ const Chart = {
     let g = '';
     rows.forEach((r, i) => {
       const x0 = pl + i * bw, w = Math.min(14, bw * .3);
-      [['masuk', '#1d4ed8'], ['keluar', '#f59e0b']].forEach(([k, c], j) => { const h = (H - pt - pb) * r[k] / max; g += `<rect x="${x0 + bw / 2 - w - 1 + j * (w + 2)}" y="${H - pb - h}" width="${w}" height="${Math.max(h, 2)}" rx="2" fill="${r[k] ? c : '#e2e8f0'}"><title>${tgl(r.tgl)} ${k}: ${rp(r[k])}</title></rect>`; });
+      [['masuk', '#1E7A4E'], ['keluar', '#F59E0B']].forEach(([k, c], j) => { const h = (H - pt - pb) * r[k] / max; g += `<rect x="${x0 + bw / 2 - w - 1 + j * (w + 2)}" y="${H - pb - h}" width="${w}" height="${Math.max(h, 2)}" rx="2" fill="${r[k] ? c : '#e2e8f0'}"><title>${tgl(r.tgl)} ${k}: ${rp(r[k])}</title></rect>`; });
       if (n <= 16 || i % Math.ceil(n / 12) === 0) g += `<text x="${x0 + bw / 2}" y="${H - 8}" text-anchor="middle">${+r.tgl.slice(8, 10)} ${BLN[+r.tgl.slice(5, 7) - 1]}</text>`;
     });
     if (!rows.length) g = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Belum ada transaksi pada periode ini</text>`;
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tren arus kas">${g}</svg>`;
   },
   donut(seg, label, value) {
-    const R = 62, r = 44, C = 2 * Math.PI * ((R + r) / 2), tot = seg.reduce((s, x) => s + x.nilai, 0) || 1;
+    const R = 72, r = 50, C = 2 * Math.PI * ((R + r) / 2), tot = seg.reduce((s, x) => s + x.nilai, 0) || 1, gap = seg.length > 1 ? 2.5 : 0;
     let off = 0, g = '';
-    seg.forEach(s => { const len = C * s.nilai / tot; g += `<circle cx="80" cy="80" r="${(R + r) / 2}" fill="none" stroke="${s.c}" stroke-width="${R - r}" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(s.nama)}: ${rp(s.nilai)}</title></circle>`; off += len; });
-    if (!seg.length) g = `<circle cx="80" cy="80" r="${(R + r) / 2}" fill="none" stroke="#e2e8f0" stroke-width="${R - r}"/>`;
-    return `<svg class="chart" viewBox="0 0 160 160" style="max-width:170px" role="img" aria-label="Distribusi">${g}<text x="80" y="76" text-anchor="middle" style="font-size:11px">${esc(label)}</text><text x="80" y="94" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#0f172a">${esc(value)}</text></svg>`;
+    seg.forEach(s => { const len = C * s.nilai / tot; g += `<circle cx="80" cy="80" r="${(R + r) / 2}" fill="none" stroke="${s.c}" stroke-width="${R - r}" stroke-dasharray="${Math.max(len - gap, .5)} ${C - Math.max(len - gap, .5)}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(s.nama)}: ${rp(s.nilai)}</title></circle>`; off += len; });
+    if (!seg.length) g = `<circle cx="80" cy="80" r="${(R + r) / 2}" fill="none" stroke="#e6efe9" stroke-width="${R - r}"/>`;
+    return `<svg class="chart donut" viewBox="0 0 160 160" role="img" aria-label="Distribusi">${g}<text x="80" y="78" text-anchor="middle" style="font-size:14px;font-weight:800;fill:#0E2A1C">${esc(value)}</text><text x="80" y="95" text-anchor="middle" style="font-size:10px">${esc(label)}</text></svg>`;
   },
   spark(vals, warna) {
     vals = (vals || []).map(v => Number(v) || 0); if (vals.length < 2) vals = [0].concat(vals.length ? vals : [0]);
@@ -366,7 +370,7 @@ const Chart = {
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${warna || '#34d399'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
   }
 };
-const PALET = ['#1d4ed8', '#10b981', '#f59e0b', '#0f2a4a', '#cbd5e1', '#8b5cf6', '#ef4444', '#06b6d4'];
+const PALET = ['#1E7A4E', '#3B9CF6', '#A78BFA', '#F59E0B', '#EC6A9C', '#A3B4AC', '#14B8A6', '#EF4444'];
 function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))), n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
 
 // ================= Unggah bukti =================
@@ -460,3 +464,32 @@ const skel = (n, h) => Array.from({ length: n || 4 }, () => `<div class="skel" s
 
 // Registri halaman (diisi pages-a.js & pages-b.js)
 const Pages = {};
+
+// ================= Ilustrasi SVG (gaya referensi: daun, koin, dompet, bukit) =================
+const ILUS = {
+  daun: (x, y, s, r, c) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0C10-14 30-16 40-12C34 2 16 10 0 0Z" fill="${c || '#3FA56C'}"/><path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 0C14-5 26-9 38-11" stroke="#1E7A4E" stroke-width="1.2" fill="none" opacity=".5"/>`,
+  koin: (x, y, r) => `<g transform="translate(${x} ${y})"><ellipse cx="0" cy="${r * .18}" rx="${r}" ry="${r * .96}" fill="#C98A1B"/><circle r="${r}" fill="#F6C343"/><circle r="${r * .7}" fill="none" stroke="#E0A526" stroke-width="${r * .12}"/><text y="${r * .36}" text-anchor="middle" style="font:800 ${r}px var(--f, sans-serif);fill:#B37813">Rp</text></g>`,
+  tunas() {
+    return `<svg class="ilus" viewBox="0 0 90 76" aria-hidden="true"><ellipse cx="44" cy="70" rx="30" ry="5" fill="#BFE0CB"/><path d="M44 70V36" stroke="#2F8A5A" stroke-width="3" stroke-linecap="round"/>
+      ${this.daun(44, 46, .9, -150, '#3FA56C')}${this.daun(44, 40, 1, -30, '#58BE84')}${this.daun(44, 30, .6, -95, '#7DD3A0')}${this.koin(66, 62, 9)}</svg>`;
+  },
+  dompet() {
+    return `<svg class="ilus" viewBox="0 0 220 160" aria-hidden="true">
+      ${this.daun(40, 150, 1.4, -70, '#2E9A62')}${this.daun(52, 152, 1.2, -110, '#4DB57A')}${this.daun(196, 130, 1.3, -60, '#3FA56C')}${this.daun(206, 132, 1.1, -125, '#58BE84')}
+      <rect x="92" y="34" width="86" height="54" rx="8" transform="rotate(-14 135 61)" fill="#F4F7F2"/><rect x="92" y="34" width="86" height="12" transform="rotate(-14 135 61)" fill="#3B9CF6" opacity=".85"/>
+      <rect x="100" y="44" width="86" height="54" rx="8" transform="rotate(-6 143 71)" fill="#FFE6A8"/><rect x="112" y="76" width="22" height="14" rx="3" transform="rotate(-6 143 71)" fill="#E9B949"/>
+      <rect x="72" y="72" width="128" height="80" rx="16" fill="#18603F"/><rect x="72" y="72" width="128" height="28" rx="14" fill="#1F7A4E"/>
+      <rect x="160" y="100" width="44" height="30" rx="10" fill="#0E4B32"/><circle cx="176" cy="115" r="6" fill="#F6C343"/>
+      ${this.koin(66, 140, 16)}${this.koin(198, 146, 12)}</svg>`;
+  },
+  grafik() {
+    return `<svg class="ilus" viewBox="0 0 120 104" aria-hidden="true"><rect x="22" y="62" width="16" height="34" rx="4" fill="#58BE84"/><rect x="46" y="48" width="16" height="48" rx="4" fill="#3FA56C"/><rect x="70" y="30" width="16" height="66" rx="4" fill="#1E7A4E"/>
+      <path d="M14 58L44 36L62 46L100 10" stroke="#1E7A4E" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M88 8h14v14" stroke="#1E7A4E" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      ${this.daun(20, 50, .7, -120, '#7DD3A0')}${this.koin(100, 84, 13)}</svg>`;
+  },
+  bukit() {
+    return `<svg class="ilus" viewBox="0 0 330 70" preserveAspectRatio="none" aria-hidden="true"><circle cx="250" cy="34" r="22" fill="#FFE29A" opacity=".7"/>
+      <path d="M0 52C60 30 110 40 170 50C230 60 280 34 330 40V70H0Z" fill="#9FD3B0"/><path d="M0 62C70 46 140 56 200 62C260 68 300 52 330 56V70H0Z" fill="#5DB585"/>
+      <path d="M292 46V28" stroke="#2F8A5A" stroke-width="2.4"/>${this.daun(292, 34, .45, -150, '#2E9A62')}${this.daun(292, 30, .5, -35, '#3FA56C')}</svg>`;
+  }
+};
